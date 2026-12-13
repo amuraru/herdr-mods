@@ -697,7 +697,7 @@ export class Spaces {
         .child(this.sized(this.groupHeader(group, m, ids, folded, shown, t, locations), `ghead-${tag}`))
         .when(!folded, (el) => el.child(mine.length || nested.length
           ? v_flex().flex_none().pl(16)
-            .children(mine.map((r) => this.sized(this.row(r, t), `grow-${r.w.id}`)))
+            .children(mine.map((r) => this.sized(this.row(r, t), `grow-${r.w.id}`).pl(16)))
             .children(nested.map((n) => this.sized(n.el, n.key)))
           : this.emptyGroupRow(group, m, t)));
       return { el, key: `gblock-${tag}`, ids, sub };
@@ -1115,7 +1115,7 @@ export class Spaces {
     return h_flex()
       .id(`space-detail-${w.id}`)
       .h(20)
-      .pl(tree ? 44 : 27)
+      .pl(tree ? 22 : 27)
       .gap(6)
       .items_center()
       .text_size(TEXT.label)
@@ -1264,6 +1264,7 @@ export class Spaces {
     const wrap = v_flex()
       .id(`space-wrap-${w.id}`)
       .flex_none()
+      .when(Boolean(tree), (el) => el.ml(22))
       .on_mouse_move((e, cx) => {
         if (e.bounds) this.rowBounds[w.id] = e.bounds;
         // Hovered by a scroll, then the pointer moved: the card can come now.
@@ -1421,7 +1422,7 @@ export class Spaces {
     return h_flex()
       .gap(9)
       .items_center()
-      .when(Boolean(tree), (el) => el.pl(22).child(Icon("branch", 13).text_color(t.dim)))
+      .when(Boolean(tree), (el) => el.child(Icon("branch", 13).text_color(t.dim)))
       .when(!tree, (el) => el.child(this.avatar(w, t, g)))
       .child(
         div().flex_1().min_w(0).truncate().tooltip(w.name).text_color(t.foreground).child(shownName(w, g)),

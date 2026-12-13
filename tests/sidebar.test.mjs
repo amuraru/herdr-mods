@@ -184,6 +184,59 @@ async function sidebar(state = folders(), spaces) {
   return { rt, view };
 }
 
+function leftEdge(root, id, offset = 0) {
+  if (!root || typeof root !== "object") return;
+  const at = offset + (root.attrs?.ml ?? root.attrs?.mx ?? 0);
+  if (root.id === id) return at;
+  const content = at + (root.attrs?.pl ?? root.attrs?.px ?? 0);
+  for (const child of root.kids ?? []) {
+    const found = leftEdge(child, id, content);
+    if (found !== undefined) return found;
+  }
+}
+
+test("project icons are indented beyond their folder icons at every nesting level", async () => {
+  const { view } = await sidebar({
+    groups: [{ id: "a", name: "Work" }, { id: "b", name: "Project", parent: "a" }],
+    projects: { "space:s1": "a", "space:s2": "b" }, folds: {},
+  });
+  const root = { kids: view.grouped({}, false) };
+  for (const [folder, space] of [["a", "s1"], ["b", "s2"]]) {
+    // Folder icons follow a 6px inset, 12px chevron and 7px gap; avatars follow 8px padding.
+    const folderIcon = leftEdge(root, `group-${folder}@local`) + 25;
+    const projectIcon = leftEdge(root, `space-${space}`) + 8;
+    assert.ok(projectIcon > folderIcon, `Project ${space} must sit inside folder ${folder}`);
+  }
+  assert.equal(leftEdge(root, "space-s3"), 0, "Unfiled spaces keep their original position");
+});
+
+test("worktree and agent row highlights are indented beneath their parents", async () => {
+  const repo = JSON.stringify([null, "/repo/.git"]);
+  const { view } = await sidebar({
+    groups: [{ id: "a", name: "Work" }], projects: { [repo]: "a" }, folds: {},
+  }, [
+    { id: "s1", name: "Project", folder: "/repo", machine: null, tabs: [] },
+    { id: "s2", name: "Branch", folder: "/branch", machine: null, tabs: [] },
+  ]);
+  view.git = {
+    [JSON.stringify([null, "/repo"])]: { repo, linked: false },
+    [JSON.stringify([null, "/branch"])]: { repo, linked: true },
+  };
+  view.agents.view = {
+    bySpace: new Map([
+      ["s1", [{ ...agent, address: "t-main" }]],
+      ["s2", [{ ...agent, address: "t-branch" }]],
+    ]),
+    all: [{ address: "t-child", parent: "t-branch", state: "live" }],
+    status: new Map(),
+  };
+  const root = { kids: view.grouped({}, false) };
+  assert.ok(leftEdge(root, "space-s2") > leftEdge(root, "space-s1"), "A worktree must sit inside its project");
+  assert.ok(leftEdge(root, "sa-t-main") > leftEdge(root, "space-s1"), "An agent must sit inside its project");
+  assert.ok(leftEdge(root, "sa-t-branch") > leftEdge(root, "space-s2"), "A worktree agent must sit inside its worktree");
+  assert.ok(leftEdge(root, "sa-sub-t-child") > leftEdge(root, "sa-t-branch"), "A child agent must sit inside its parent");
+});
+
 test("nested folder rendering preserves ancestry, indentation and depth-first navigation", async () => {
   const state = folders();
   state.folds = {};
