@@ -19,10 +19,7 @@ Ask your Herdr agent:
 
 > Read ~/.config/herdr-app/AGENTS.md, then add this layout: https://github.com/VladTemp27/herdr-orca
 
-Then two mods by [munza](https://github.com/munza/herdr-mods) that the layout uses but this repo
-doesn't include:
-
-> Add this mod: https://github.com/munza/herdr-mods/tree/main/better-changes (in the layout's Changes slot)
+Then add Better Config by [munza](https://github.com/munza/herdr-mods), which this repo does not include:
 >
 > Add this mod: https://github.com/munza/herdr-mods/tree/main/better-config
 
@@ -30,8 +27,7 @@ By hand:
 
 1. Copy `layouts/orca.json` into `~/.config/herdr-app/layouts/` and each folder in `mods/` into
    `~/.config/herdr-app/mods/`. Rename anything whose name you already use.
-2. Install Better Changes and Better Config from munza/herdr-mods. Set Better Changes'
-   `"place"` to `"none"` in its `mod.json`: the layout already has a slot for it.
+2. Install Better Config from munza/herdr-mods. Better Changes is included with `"place": "none"` for the layout's Changes slot.
 3. Merge `keys.json` into `~/.config/herdr-app/keys.json` (its `layout:orca` section applies only
    while this layout shows).
 4. Run `herdr-app check ~/.config/herdr-app/mods/<name>` for each mod, then
@@ -40,6 +36,12 @@ By hand:
 Needs `git` and a logged-in `gh`. Usage limits read the `claude` and `codex` CLIs; Automations uses
 the `herdr-automations` CLI; desktop notifications use `terminal-notifier` when installed. Built and
 tested on macOS with Herdr 0.1.13.
+
+## File wrapping and editing
+
+Use **Wrap: On / Off** in a file tab or Markdown source view. The choice also applies to the Changes editor and persists across app restarts.
+
+In Changes, open a local file and choose **Edit working file**. **Save** writes the complete working file without staging or committing it. **Discard** removes your draft. Unsaved drafts survive file switches and tab closure. If two editors hold different drafts, **Other draft** switches between them. If another program changes the file, Save refuses to overwrite it. Remote files remain read-only. The diff comparison is unchanged.
 
 ## Updating this repo
 

@@ -35,13 +35,23 @@ export async function runtime(overrides = {}) {
     commands: [],
     shared: {},
     notifications: [],
+    files: {},
+    fileReads: [],
+    editors: [],
+    writes: [],
+    storage: new Map(),
+    settings: { font_family: "monospace", dark: true },
     agents: [{ key: "copilot", name: "Copilot", icon: "copilot.svg", tint: true, installed: true, run: ["copilot"] }],
     reply: { code: 0, stdout: '{"address":"t2"}', stderr: "" },
     ...overrides,
   };
   const context = vm.createContext({
     console, Date, JSON, Set, Map,
-    localStorage: { getItem: () => null, setItem() {} },
+    localStorage: {
+      getItem: key => state.storage.get(key) ?? null,
+      setItem: (key, value) => state.storage.set(key, String(value)),
+      removeItem: key => state.storage.delete(key),
+    },
   });
   const host = {
     spaces: () => state.spaces,
@@ -51,6 +61,17 @@ export async function runtime(overrides = {}) {
     agents: () => [],
     focused: () => state.focused,
     props: () => state.props,
+    settings: () => state.settings,
+    appHome: () => "/app",
+    readTextFile: async (path, options) => { state.fileReads.push({ path, options }); return state.files[path] ?? null; },
+    watchFolder: async () => { throw new Error("No filesystem watcher in tests"); },
+    writeTextFile: async (path, text, expected) => {
+      state.writes.push({ path, text, expected });
+      if (state.beforeWrite) await state.beforeWrite();
+      if ((state.files[path] ?? null) !== expected) throw new Error("File changed on disk");
+      state.files[path] = text;
+      return null;
+    },
     knownAgents: async () => state.agentPromise ? await state.agentPromise : state.agents,
     hc: async args => { state.launches.push(Array.from(args)); return state.reply; },
     checking: () => false,
@@ -65,6 +86,25 @@ export async function runtime(overrides = {}) {
     exec: async () => ({ code: 1, stdout: "", stderr: "" }),
     openOverlay: options => state.overlays.push(options),
     closeOverlay: id => state.closed.push(id),
+  };
+  const widgets = {
+    EditorState: {
+      new(options) {
+        const editor = {
+          options, wrapChanges: [], released: false, text: options.value, handlers: {},
+          value() { return this.text; },
+          set_value(text) { this.text = text; },
+          on(event, handler) { this.handlers[event] = handler; },
+          set_soft_wrap(value) { this.wrapChanges.push(value); },
+          release() { this.released = true; },
+        };
+        state.editors.push(editor);
+        return editor;
+      },
+    },
+    Editor: { new: editor => { const element = uiElement(); element.editor = editor; return element; } },
+    TextView: { markdown: () => uiElement() },
+    Scrollbar: { vertical: () => uiElement() },
   };
   const cache = new Map();
   async function load(file) {
@@ -82,7 +122,7 @@ export async function runtime(overrides = {}) {
       const imports = source.match(new RegExp(`import\\s*\\{([^}]+)\\}\\s*from\\s*["']${specifier}["']`))?.[1] ?? "";
       const names = imports.split(",").map(s => s.trim().split(/\s+as\s+/)[0]).filter(Boolean);
       return new vm.SyntheticModule(names, function () {
-        for (const name of names) this.setExport(name, specifier === "herdr" ? host[name] ?? (() => null) : name === "View" ? class {} : uiElement);
+        for (const name of names) this.setExport(name, specifier === "herdr" ? host[name] ?? (() => null) : name === "View" ? class {} : widgets[name] ?? uiElement);
       }, { context });
     });
     return module;
@@ -106,6 +146,10 @@ export function cx() {
   const context = {
     tasks,
     notify() {},
+    timer: {
+      every() {},
+      after(_ms, fn) { tasks.push(Promise.resolve().then(() => fn(context))); },
+    },
     stop_propagation() {},
     spawn(fn) { tasks.push(Promise.resolve().then(() => fn(context))); },
     focus_handle() { return { focus() {} }; },

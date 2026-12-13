@@ -5,6 +5,7 @@ import { v_flex, h_flex, Editor, EditorState, TextView } from "gpui-base";
 import { props, readTextFile, watchFolder, theme, settings, focused, spaces } from "herdr";
 import { openFile } from "./tabs.js";
 import { syntaxColors, languageFor } from "./syntax.js";
+import { softWrap, wrapButton } from "./wrap.js";
 
 const LIMIT = 400000;
 const isMarkdown = path => /\.(md|markdown|mdx)$/i.test(path ?? "");
@@ -48,7 +49,7 @@ export default class Viewer {
         if (this.closed || this.file !== file) return;
         this.code?.release();
         this.text = text; this.error = null;
-        this.code = EditorState.new({ language: languageFor(file), readonly: true, value: text,
+        this.code = EditorState.new({ language: languageFor(file), readonly: true, soft_wrap: softWrap(), value: text,
           font_family: settings().font_family, font_size: 12,
           syntax });
       } catch { if (this.file === file) this.error = "Cannot preview this file (binary, too large, or unreadable)"; }
@@ -101,6 +102,7 @@ export default class Viewer {
     return v_flex().id("fow-viewer").size_full().min_h(0).bg(t.background).text_color(t.foreground).text_size(13)
       .child(h_flex().h(36).flex_none().px(10).gap(6).items_center().border_b(1).border_color(t.border)
         .child(div().flex_1().min_w(0).truncate().text_size(12).text_color(t.dim).child(this.file ?? ""))
+        .when(Boolean(this.code) && (!isMarkdown(this.file) || this.source), el => el.child(wrapButton(this.code, t)))
         .when(isMarkdown(this.file) && Boolean(this.code), el => el.child(this.button("fow-mode", this.source ? "Preview" : "Source", t,
           cx => { this.source = !this.source; cx.notify(); }))))
       .child(this.body(t));

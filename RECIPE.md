@@ -38,7 +38,7 @@ at 12,16 over the sidebar. The root background is `canvas`; terminals have 14×1
   framed even when alone) with a 30px `my-pane` header: program icon, agent name, folder, status,
   and split/zoom/close on the right.
 - **Right panel** (368px, 280–900, hidden until toggled): a stack of **Files** (`files-open-with`)
-  and **Changes** (munza's `better-changes`, installed separately).
+  and **Changes** (a modified copy of munza's `better-changes`).
 - **Status bar** (28px): Claude Code / Codex usage windows (`usage-limits`, left), commands and the
   machine (`my-status`), a **resource meter** (`resources`, 150px: activity icon, `CPU 12% · 3.8 GB`)
   and a **live ports** count button (`live-ports`, 64px).
@@ -163,7 +163,9 @@ Project settings, Excalidraw (cmd-shift-e), Open in VS Code (cmd-g) and context 
   Code is colored by the **Code colors** setting (Mod settings): Editor (default; a soft palette for
   light and dark), Terminal (the theme's ANSI colors) or Off. `.env`, `.env.*`, `*.env` and `.envrc`
   highlight as shell.
-- **Changes**: staging, commit/amend, history, diffs in one centre tab (Better Changes' own docs).
+- **Changes**: staging, commit/amend, history and diffs in one centre tab. **Edit working file**
+  opens a local file with **Save**, **Discard** and the same **Wrap** preference as Files.
+  Drafts survive file switches and tab closure. Save refuses to overwrite external changes.
 - **Automations**: scheduled agent prompts, through the `herdr-automations` CLI.
 - Keys (merge `keys.json`): `cmd-n` new worktree, `cmd-shift-n` add project, `cmd-g` VS Code,
   `cmd-shift-e` Excalidraw; in this layout `cmd-shift-a` toggles Agents, `cmd-shift-b` the right
@@ -172,9 +174,9 @@ Project settings, Excalidraw (cmd-shift-e), Open in VS Code (cmd-g) and context 
 
 ## Built from
 
-`layouts/orca.json` and 23 mods in `mods/`. Shipped mods it uses as-is: `workspace-chrome`, `files`,
+`layouts/orca.json` and the mods in `mods/`. Shipped mods it uses as-is: `workspace-chrome`, `files`,
 `changes`, `pane`, `confirm`, `picker`, `machine-add`. Installed separately from munza/herdr-mods:
-`better-changes` (the `changes` slot, `"place": "none"`) and `better-config`.
+`better-config`. The fork includes `better-changes` for the `changes` slot with `"place": "none"`.
 
 - `better-sidebar` (munza's Better Sidebar, modified; views by `props.view`: spaces, `agents`,
   `footer`, `panel-toggle`, `card`, `groups`, `note`; `views/space-agents.js` draws agents in the spaces

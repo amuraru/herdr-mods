@@ -5,6 +5,7 @@ import { v_flex, h_flex, Editor, EditorState } from "gpui-base";
 import { spaces, panes, focused, exec, readTextFile, watchFolder, theme, settings, window, openOverlay } from "herdr";
 import { openFile } from "./tabs.js";
 import { syntaxColors, languageFor } from "./syntax.js";
+import { softWrap, wrapButton } from "./wrap.js";
 import { available, menuHeight } from "./items.js";
 import ICONS from "./icons.js";
 
@@ -157,7 +158,7 @@ export default class Panel {
         if (text.includes("\0")) { this.fileError = "Binary file · no text preview"; return; }
         const syntax = await syntaxColors();
         if (this.file !== path || !this.current(context)) return;
-        this.code = EditorState.new({ language: languageFor(path), readonly: true,
+        this.code = EditorState.new({ language: languageFor(path), readonly: true, soft_wrap: softWrap(),
           value: text.length > 400000 ? text.slice(0, 400000) + "\n… (file truncated)" : text,
           font_family: settings().font_family, font_size: 12,
           syntax });
@@ -216,7 +217,8 @@ export default class Panel {
         .child(div().font_semibold().child("Files"))
         .child(div().id("files-current").flex_1().min_w(0).truncate().text_right().text_size(12).text_color(t.dim)
           .on_mouse_down("right", (_e, cx) => { cx.stop_propagation(); if (this.root) this.menu(this.file ? `${this.root}/${this.file}` : this.root, !this.file, cx); })
-          .child(this.file ?? this.root?.split(/[\\/]/).pop() ?? "")))
+          .child(this.file ?? this.root?.split(/[\\/]/).pop() ?? ""))
+        .when(Boolean(this.file && this.code), el => el.child(wrapButton(this.code, t))))
       .when(!this.file, el => el.child(v_flex().id("files-tree").flex_1().min_h(0).overflow_y_scrollbar().p(6).children(this.rows("", 0, [], t, dark))
         .when(Boolean(this.error) || !this.entries.get("")?.length, el => el.child(div().p(8).text_size(12).text_color(t.dim).child(this.error || (this.loading ? "Loading files…" : this.root ? "No files" : "No folder"))))
         .when(this.limited, el => el.child(div().p(8).text_size(11).text_color(t.dim).child("File list limited to 500 entries per folder and 5,000 total")))))
