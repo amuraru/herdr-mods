@@ -1,5 +1,14 @@
 # Changes in this copy
 
+## Nested folders, 2026-12-13
+
+- Folders can contain projects and subfolders at any depth. Use **New subfolder…**
+  or **Move to folder…** in a folder's menu.
+- Opening a worktree expands its ancestor folders. Counts and folded agent summaries
+  include descendants; folding remains independent on each machine.
+- Deleting a folder moves its projects and subfolders up one level without deleting
+  files or worktrees. Existing folders remain at the top level.
+
 ## Child menus, 2026-12-13
 
 - `views/agents.js`: opens child-agent choices from right-clicks on agent, rail, and child rows.

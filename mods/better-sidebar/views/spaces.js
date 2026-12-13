@@ -33,7 +33,7 @@ import { HOVER_KEY, LIVE_KEY } from "./card.js";
 import { noteOf, openNote } from "./notes.js";
 import { SpaceAgents, inlineAgents, setInlineAgents } from "./space-agents.js";
 import { ORDER_KEY } from "./space-nav.js";
-import { readGroups, groupTint, isFolded, setFold, toggleFold, fileUnder, newGroupWith, openNameDialog, openProjectPicker, openGroupMenu } from "./groups.js";
+import { readGroups, folderTree, folderAncestors, groupTint, isFolded, setFold, toggleFold, fileUnder, newGroupWith, openNameDialog, openProjectPicker, openGroupMenu } from "./groups.js";
 
 const CARD_DELAY_MS = 450;
 const CARD_CLOSE_MS = 250;
@@ -393,7 +393,9 @@ export class Spaces {
   // Space ids top to bottom as drawn: machines, your groups, repos with their
   // worktrees. Folded rows keep their spaces in place.
   navOrder() {
-    const { projects } = readGroups();
+    const s = readGroups();
+    const { projects } = s;
+    const locations = this.groupLocations(s);
     const units = [];
     for (const r of this.drawn ?? []) {
       const ids = this.rowIds(r);
@@ -402,7 +404,7 @@ export class Spaces {
     }
     const inGroup = (u, id) => projects[u.key] === id;
     const byGroup = (us, m) => {
-      const shown = this.shownGroups(m);
+      const shown = this.shownGroups(m, s, locations);
       return [...shown.flatMap((gr) => us.filter((u) => inGroup(u, gr.id))), ...us.filter((u) => !shown.some((gr) => inGroup(u, gr.id)))];
     };
     const remote = [...new Set(units.map((u) => u.m).filter(Boolean))].sort();
@@ -418,12 +420,15 @@ export class Spaces {
     if (at < 0 || this.owners.slice(0, at + 1).some((o) => h(o.key) == null)) return;
     let top = this.owners.slice(0, at).reduce((sum, o) => sum + h(o.key), 0);
     let height = h(this.owners[at].key);
-    // Inside a group block: past its 4px top margin and header, to the row itself.
-    const sub = this.owners[at].sub;
-    const j = sub ? sub.rows.findIndex((r) => r.ids.includes(active)) : -1;
-    if (j >= 0 && [sub.head, ...sub.rows.slice(0, j + 1).map((r) => r.key)].every((k) => h(k) != null)) {
+    // Descend through sized folder blocks to the active row.
+    let sub = this.owners[at].sub;
+    while (sub) {
+      const j = sub.rows.findIndex((r) => r.ids.includes(active));
+      if (j < 0) break;
+      if (![sub.head, ...sub.rows.slice(0, j + 1).map((r) => r.key)].every((k) => h(k) != null)) return;
       top += 4 + h(sub.head) + sub.rows.slice(0, j).reduce((sum, r) => sum + h(r.key), 0);
       height = h(sub.rows[j].key);
+      sub = sub.rows[j].sub;
     }
     this.scrolledTo = active;
     const pad = 8;
@@ -558,11 +563,12 @@ export class Spaces {
       const head = this.own(this.machineHeader(m, t, collapsed, ids), folded ? ids : []);
       const hint = this.dragging && this.blocked === m && !collapsed ? [this.own(this.blockedHint(m, t), [])] : [];
       if (folded) return [head, ...hint];
-      if (mine.length) return [head, ...hint, ...drawAll(mine, m)];
+      const contents = drawAll(mine, m);
+      if (mine.length) return [head, ...hint, ...contents];
       const placeholder = this.machineLoading(m)
         ? this.loadingRow(m, t, collapsed)
         : this.newSpaceRow(m, t, collapsed);
-      return [head, this.own(placeholder, [])];
+      return [head, ...hint, ...contents, this.own(placeholder, [])];
     });
   }
 
@@ -597,7 +603,8 @@ export class Spaces {
     const key = this.unitKey?.[id];
     const s = readGroups();
     const group = key && s.projects[key];
-    if (group && s.groups.some((g) => g.id === group) && isFolded(s, group, m)) setFold(group, m, false);
+    for (const id of folderAncestors(s, group))
+      if (isFolded(s, id, m)) setFold(id, m, false);
     const g = this.git[checkoutKey(w, panes())];
     if (g?.linked && this.reposFolded.delete(g.repo)) {
       localStorage.setItem("repos.folded", JSON.stringify([...this.reposFolded]));
@@ -620,21 +627,35 @@ export class Spaces {
     return this.pressed == null ? undefined : (spaces()[this.pressed]?.machine ?? null);
   }
 
-  // Machines holding a folder's open units.
-  groupMachines(id) {
-    const { projects } = readGroups();
+  groupLocations(s = readGroups()) {
+    const groups = new Map(s.groups.map((g) => [g.id, g]));
     const at = this.unitMachine ?? {};
-    return [...new Set(Object.keys(projects).filter((k) => projects[k] === id && k in at).map((k) => at[k]))];
+    const locations = new Map();
+    for (const [key, group] of Object.entries(s.projects)) {
+      if (!(key in at)) continue;
+      for (const id of folderAncestors(s, group, groups)) {
+        if (!locations.has(id)) locations.set(id, new Set());
+        locations.get(id).add(at[key]);
+      }
+    }
+    return locations;
+  }
+
+  // Machines holding a folder's open units, including its descendants.
+  groupMachines(id, locations = this.groupLocations()) {
+    return [...(locations.get(id) ?? [])];
   }
 
   // Folders under machine m: those holding its units, and an empty one under the machine it was made on.
-  shownGroups(m) {
-    const { groups, projects } = readGroups();
-    const at = this.unitMachine ?? {};
-    return groups.filter((g) => {
-      const keys = Object.keys(projects).filter((k) => projects[k] === g.id && k in at);
-      return keys.some((k) => at[k] === m) || (!keys.length && (g.home ?? null) === m);
-    });
+  shownGroups(m, s = readGroups(), locations = this.groupLocations(s)) {
+    const shown = new Set();
+    const groups = new Map(s.groups.map((g) => [g.id, g]));
+    for (const g of s.groups) {
+      const on = this.groupMachines(g.id, locations);
+      if (on.includes(m) || (!on.length && (g.home ?? null) === m))
+        for (const id of folderAncestors(s, g.id, groups)) shown.add(id);
+    }
+    return folderTree(s).filter(({ group }) => shown.has(group.id)).map(({ group }) => group);
   }
 
   // A machine's rows under its folders, in folder order; Unfiled follows. While one of its
@@ -642,29 +663,46 @@ export class Spaces {
   groupedRows(rows, t, m) {
     const s = readGroups();
     const draw = (r) => this.own(this.row(r, t), this.rowIds(r));
-    const shown = this.shownGroups(m);
+    const locations = this.groupLocations(s);
+    const shown = this.shownGroups(m, s, locations);
     const units = [];
     for (const r of rows) {
       if (r.tree && units.length) units[units.length - 1].rows.push(r);
       else units.push({ key: this.keyOf(r), rows: [r] });
     }
     const dragging = this.dragging && this.dragMachine() === m;
-    const out = [];
-    for (const group of shown) {
+    const visible = new Set(shown.map((g) => g.id));
+    const roots = [];
+    const stack = [];
+    for (const entry of folderTree(s)) {
+      while (stack.length && stack[stack.length - 1].depth >= entry.depth) stack.pop();
+      const node = { ...entry, children: [] };
+      if (visible.has(entry.group.id)) (stack[stack.length - 1]?.children ?? roots).push(node);
+      stack.push(node);
+    }
+    const drawGroup = ({ group, children }) => {
       const mine = units.filter((u) => s.projects[u.key] === group.id).flatMap((u) => u.rows);
+      const nested = children.map(drawGroup);
       const folded = isFolded(s, group.id, m);
       const tag = `${group.id}@${m ?? "local"}`;
       const tint = groupTint(t, group.color);
-      const ids = mine.flatMap((r) => this.rowIds(r));
+      const ids = [...mine.flatMap((r) => this.rowIds(r)), ...nested.flatMap((n) => n.ids)];
       // The header and its projects share one block, tinted with the folder's color.
-      const sub = folded ? null : { head: `ghead-${tag}`, rows: mine.map((r) => ({ key: `grow-${r.w.id}`, ids: this.rowIds(r) })) };
-      out.push(this.own(v_flex().id(`group-block-${tag}`).flex_none().mt(4).rounded(9)
+      const sub = folded ? null : {
+        head: `ghead-${tag}`,
+        rows: [...mine.map((r) => ({ key: `grow-${r.w.id}`, ids: this.rowIds(r) })), ...nested],
+      };
+      const el = v_flex().id(`group-block-${tag}`).flex_none().mt(4).rounded(9)
         .when(Boolean(tint), (el) => el.bg(tint).pb(folded ? 0 : 4))
-        .child(this.sized(this.groupHeader(group, m, ids, folded, shown, t), `ghead-${tag}`))
-        .when(!folded, (el) => el.child(mine.length
-          ? v_flex().flex_none().pl(16).children(mine.map((r) => this.sized(this.row(r, t), `grow-${r.w.id}`)))
-          : this.emptyGroupRow(group, m, t))), ids, sub));
-    }
+        .child(this.sized(this.groupHeader(group, m, ids, folded, shown, t, locations), `ghead-${tag}`))
+        .when(!folded, (el) => el.child(mine.length || nested.length
+          ? v_flex().flex_none().pl(16)
+            .children(mine.map((r) => this.sized(this.row(r, t), `grow-${r.w.id}`)))
+            .children(nested.map((n) => this.sized(n.el, n.key)))
+          : this.emptyGroupRow(group, m, t)));
+      return { el, key: `gblock-${tag}`, ids, sub };
+    };
+    const out = roots.map(drawGroup).map((n) => this.own(n.el, n.ids, n.sub));
     const rest = units.filter((u) => !shown.some((g) => g.id === s.projects[u.key])).flatMap((u) => u.rows);
     // Loose spaces sit beside the folders; only a drag shows where to take one out.
     if (shown.length && dragging) out.push(this.own(this.unfiledRow(m, t), []));
@@ -673,10 +711,10 @@ export class Spaces {
     return out;
   }
 
-  groupHeader(group, m, ids, folded, shown, t) {
+  groupHeader(group, m, ids, folded, shown, t, locations) {
     const tag = `${group.id}@${m ?? "local"}`;
     const target = this.isTarget({ group: group.id, m });
-    const others = this.groupMachines(group.id).filter((x) => x !== m).map((x) => x ?? "This computer");
+    const others = this.groupMachines(group.id, locations).filter((x) => x !== m).map((x) => x ?? "This computer");
     const summary = folded && inlineAgents() ? this.agents.folderSummary(ids, t) : null;
     return h_flex()
       .id(`group-${tag}`)

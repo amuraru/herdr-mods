@@ -3,7 +3,7 @@ import { resolve, dirname } from "node:path";
 import vm from "node:vm";
 
 function uiElement() {
-  const state = { kids: [], handlers: {} };
+  const state = { kids: [], handlers: {}, attrs: {} };
   const proxy = new Proxy(state, {
     get(target, key) {
       if (key in target) return target[key];
@@ -12,7 +12,8 @@ function uiElement() {
         else if (key === "children") target.kids.push(...args[0]);
         else if (key === "when" && args[0]) args[1](proxy);
         else if (key.startsWith("on_")) target.handlers[key] = args;
-        else if (!["hover", "when"].includes(key)) target[key] = args[0];
+        else if (key === "id") target.id = args[0];
+        else if (!["hover", "when"].includes(key)) target.attrs[key] = args[0];
         return proxy;
       };
     },
@@ -24,6 +25,7 @@ export async function runtime(overrides = {}) {
   const state = {
     spaces: [{ id: "s1", machine: null, folder: "/one", tabs: [{ id: "tab1" }] }],
     panes: [{ terminal: "t1", tab: "tab1", cwd: "/one", focused: true }],
+    machines: [],
     terminals: [{ address: "t1", state: "live", cwd: "/one", parent: null, labels: { "herdr.space": "s1" } }],
     focused: { terminal: "t1", space: "s1", cwd: "/one" },
     props: {},
@@ -31,6 +33,8 @@ export async function runtime(overrides = {}) {
     overlays: [],
     closed: [],
     commands: [],
+    shared: {},
+    notifications: [],
     agents: [{ key: "copilot", name: "Copilot", icon: "copilot.svg", tint: true, installed: true, run: ["copilot"] }],
     reply: { code: 0, stdout: '{"address":"t2"}', stderr: "" },
     ...overrides,
@@ -42,6 +46,7 @@ export async function runtime(overrides = {}) {
   const host = {
     spaces: () => state.spaces,
     panes: () => state.panes,
+    machines: () => state.machines,
     terminals: () => state.terminals,
     agents: () => [],
     focused: () => state.focused,
@@ -53,8 +58,9 @@ export async function runtime(overrides = {}) {
     keys: () => [],
     window: () => null,
     home: () => "/home",
-    shared: () => null,
-    setShared() {},
+    shared: key => state.shared[key] ?? null,
+    setShared: (key, value) => { state.shared[key] = value; },
+    notify: value => state.notifications.push(value),
     run: (...args) => state.commands.push(args),
     exec: async () => ({ code: 1, stdout: "", stderr: "" }),
     openOverlay: options => state.overlays.push(options),
