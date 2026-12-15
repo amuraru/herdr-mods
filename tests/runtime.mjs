@@ -2,6 +2,8 @@ import { readFile } from "node:fs/promises";
 import { resolve, dirname } from "node:path";
 import vm from "node:vm";
 
+let virtualRenderDepth = 0;
+
 function uiElement() {
   const state = { kids: [], handlers: {}, attrs: {} };
   const proxy = new Proxy(state, {
@@ -11,7 +13,10 @@ function uiElement() {
         if (key === "child") target.kids.push(args[0]);
         else if (key === "children") target.kids.push(...args[0]);
         else if (key === "when" && args[0]) args[1](proxy);
-        else if (key.startsWith("on_")) target.handlers[key] = args;
+        else if (key.startsWith("on_")) {
+          if (virtualRenderDepth) throw new Error("Handlers cannot be registered inside a virtual list renderer");
+          target.handlers[key] = args;
+        }
         else if (key === "id") target.id = args[0];
         else if (!["hover", "when"].includes(key)) target.attrs[key] = args[0];
         return proxy;
@@ -88,6 +93,26 @@ export async function runtime(overrides = {}) {
     closeOverlay: id => state.closed.push(id),
   };
   const widgets = {
+    v_virtual_list: (id, length, _height, key, render) => {
+      const element = uiElement().id(id);
+      element.itemKeys = Array.from({ length }, (_, index) => key(index));
+      virtualRenderDepth++;
+      try { element.children(render({ start: 0, end: length })); }
+      finally { virtualRenderDepth--; }
+      return element;
+    },
+    TextareaState: {
+      new(options) {
+        return {
+          text: options.value ?? "", handlers: {},
+          value() { return this.text; },
+          set_value(text) { this.text = text; },
+          on(event, handler) { this.handlers[event] = handler; },
+          focus() {},
+        };
+      },
+    },
+    Textarea: { new: state => { const element = uiElement(); element.input = state; return element; } },
     EditorState: {
       new(options) {
         const editor = {
@@ -145,6 +170,8 @@ export function cx() {
   const tasks = [];
   const context = {
     tasks,
+    clipboard: [],
+    write_to_clipboard(text) { this.clipboard.push(text); },
     notify() {},
     timer: {
       every() {},

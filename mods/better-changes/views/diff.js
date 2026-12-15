@@ -118,6 +118,7 @@ export const diffMethods = {
     this.commitFile = selected.file ?? null;
     this.splitOffset = 0;
     this.rows = [];
+    this.reviewSnapshot = null;
     this.note = null;
     this.diffToken++;
     this.diffLoading = false;
@@ -212,10 +213,12 @@ export const diffMethods = {
     const file = this.diffFile();
     const token = ++this.diffToken;
     this.note = null;
+    this.reviewSnapshot = null;
     if (!file || (scope === "staged" && !file.staged) || (scope === "unstaged" && !file.unstaged)) {
       this.rows = [];
       this.note = "This file has no changes left here.";
       this.diffLoading = false;
+      this.loadReview(cx);
       cx.notify();
       return;
     }
@@ -225,8 +228,9 @@ export const diffMethods = {
     cx.notify();
     cx.spawn(async (cx) => {
       try {
-        const content = await this.readDiffContent(file, path, root, on);
+        const content = await this.readReviewedDiff(file, path, root, on);
         if (isStale()) return;
+        this.reviewSnapshot = content.reviewSnapshot;
         this.freshLines = content.freshLines ?? null;
         this.conflictCount = content.conflict?.count ?? 0;
         if (content.conflict) this.showRows(content.conflict.inline, content.conflict.split);
@@ -239,6 +243,7 @@ export const diffMethods = {
       } finally {
         if (token === this.diffToken) {
           this.diffLoading = false;
+          this.loadReview(cx);
           cx.notify();
         }
       }
@@ -346,7 +351,7 @@ export const diffMethods = {
     const root = Panel({ id: "better-changes-diff", framed: false });
     const split = this.diffLayout === "split";
     if (!this.layoutUsesOurHeader()) root.child(this.renderFileRow());
-    else root.child(PaneBar().child(this.EditButton()));
+    else root.child(PaneBar().child(this.EditButton()).child(this.ReviewButton()));
     if (this.error || this.note) root.child(Message(this.error || this.note, true));
     if (this.diffLoading && !this.rows.length) root.child(Message("Loading diff…"));
     if (split) root.child(this.renderColumnTitles());
@@ -355,6 +360,7 @@ export const diffMethods = {
       const limit = this.settings.limits.diff_lines.toLocaleString();
       root.child(Message(`Showing the first ${limit} lines.`));
     }
+    root.child(this.renderReview());
     return root;
   },
 
@@ -368,7 +374,8 @@ export const diffMethods = {
       .child(div().flex_1().min_w(0).truncate().text_color(t.dim).child(head.detail))
       .child(DiffStat(head))
       .child(this.FullFileButton())
-      .child(this.EditButton());
+      .child(this.EditButton())
+      .child(this.ReviewButton());
   },
 
   renderColumnTitles() {
@@ -413,7 +420,9 @@ export const diffMethods = {
         rows
           .slice(range.start, range.end)
           .map((row) => (split ? this.splitRow(row) : this.inlineRow(row))),
-    ).size_full();
+    ).size_full().on_item_click((key, cx) => {
+      cx.timer.after(0, cx => this.reviewLineClick(rows[Number(key)], split, cx));
+    });
     return div()
       .flex_1()
       .min_h(0)
@@ -426,7 +435,7 @@ export const diffMethods = {
 
   // Side by side moves both columns with one offset, keeping the line numbers still.
   scrollsTogether(list) {
-    return list.on_scroll_wheel((e, cx) => {
+    return this.reviewPointerArea(div().size_full().child(list), true).on_scroll_wheel((e, cx) => {
       const delta = e.delta.x || (e.modifiers?.shift ? e.delta.y : 0);
       if (!delta) return;
       const furthest = Math.max(0, (this.width || 300) - 160);
@@ -442,11 +451,11 @@ export const diffMethods = {
       .size_full()
       .overflow_x_scrollbar()
       .child(
-        div()
+        this.reviewPointerArea(div()
           .w_full()
           .min_w(this.width || 300)
           .h_full()
-          .child(list),
+          .child(list), false),
       );
   },
 
@@ -467,13 +476,6 @@ export const diffMethods = {
     if (row.kind === "@")
       return div().h(rowHeight()).px(12).w_full().bg(t.raised).text_color(t.accent).child(row.text);
     const { color, background } = this.rowLook(row.kind);
-    const gutter = (value) =>
-      div()
-        .w(codeSize() * 3.5)
-        .flex_none()
-        .text_right()
-        .text_color(t.dim)
-        .child(value === undefined ? "" : String(value));
     const sign = row.kind === "+" || row.kind === "-" ? row.kind : "";
     return h_flex()
       .h(rowHeight())
@@ -481,8 +483,8 @@ export const diffMethods = {
       .gap(8)
       .items_center()
       .when(Boolean(background), (el) => el.bg(background))
-      .when(!this.conflictCount, (el) => el.child(gutter(row.old)))
-      .child(gutter(row.next))
+      .when(!this.conflictCount, (el) => el.child(this.reviewGutter(row, "old")))
+      .child(this.reviewGutter(row, "new"))
       .child(div().w(codeSize()).flex_none().text_color(color).child(sign))
       .child(div().flex_1().min_w(0).whitespace_nowrap().child(this.codeText(row, color)));
   },
@@ -558,7 +560,7 @@ export const diffMethods = {
         .text_color(row.kind === "@" ? t.accent : t.dim)
         .truncate()
         .child(row.text);
-    const side = (entry, line, right) => {
+    const side = (entry, right) => {
       const { color, background } = this.rowLook(entry?.kind);
       const sign = entry?.kind === "+" || entry?.kind === "-" ? entry.kind : "";
       return h_flex()
@@ -571,14 +573,7 @@ export const diffMethods = {
         .when(right, (el) => el.border_l(1).border_color(t.border))
         .when(Boolean(background), (el) => el.bg(background))
         .when(!entry, (el) => el.bg(t.raised))
-        .child(
-          div()
-            .w(codeSize() * 3.5)
-            .flex_none()
-            .text_right()
-            .text_color(t.dim)
-            .child(entry ? String(line ?? "") : ""),
-        )
+        .child(this.reviewGutter(entry, right ? "new" : "old"))
         .child(div().w(codeSize()).flex_none().text_color(color).child(sign))
         .child(
           div()
@@ -598,7 +593,7 @@ export const diffMethods = {
     return h_flex()
       .h(rowHeight())
       .w_full()
-      .child(side(row.left, row.left?.old, false))
-      .child(side(row.right, row.right?.next, true));
+      .child(side(row.left, false))
+      .child(side(row.right, true));
   },
 };

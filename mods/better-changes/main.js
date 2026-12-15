@@ -18,6 +18,7 @@ import { sidebarMethods } from "./views/sidebar.js";
 import { diffMethods } from "./views/diff.js";
 import { paneHeaderMethods } from "./views/pane-header.js";
 import { editorMethods } from "./views/editor.js";
+import { reviewMethods } from "./review.js";
 
 const CONTEXT_POLL_MS = 300;
 const STATUS_POLL_MS = 10000;
@@ -70,6 +71,7 @@ class BetterChanges extends View {
     this.rows = [];
     this.splitOffset = 0;
     this.diffToken = 0;
+    if (this.mode === "diff") this.initReview(cx);
     this.resetCommits();
     if (this.mode === "sidebar") this.initCommitBox(cx);
 
@@ -205,6 +207,6 @@ class BetterChanges extends View {
   }
 }
 
-Object.assign(BetterChanges.prototype, gitMethods, sidebarMethods, diffMethods, paneHeaderMethods, editorMethods);
+Object.assign(BetterChanges.prototype, gitMethods, sidebarMethods, diffMethods, paneHeaderMethods, editorMethods, reviewMethods);
 
 export default BetterChanges;

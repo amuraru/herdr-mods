@@ -43,6 +43,23 @@ Use **Wrap: On / Off** in a file tab or Markdown source view. The choice also ap
 
 In Changes, open a local file and choose **Edit working file**. **Save** writes the complete working file without staging or committing it. **Discard** removes your draft. Unsaved drafts survive file switches and tab closure. If two editors hold different drafts, **Other draft** switches between them. If another program changes the file, Save refuses to overwrite it. Remote files remain read-only. The diff comparison is unchanged.
 
+## Human review notes
+
+In a local Changes or Commits diff, click an old or new line number to add a review note.
+Choose Save note to store it in `.herdr-review.json` at the worktree root.
+A star beside a line number marks an open note.
+The Review button opens the notes panel.
+
+Choose Copy review and paste the prompt into your agent.
+The prompt includes open notes, code quotes, and file locations.
+After you inspect the fix, choose Resolve. Reopen restores a resolved note.
+If the file or the displayed comparison changes, the note shows Needs recheck instead of moving to another line.
+
+Notes do not change source files. Saving a note does not stage or commit it.
+The review file appears as a normal Git change, so Stage all can include it.
+Remote files, merge conflicts, and imported PR patches do not support new annotations.
+Save each note before closing its tab or restarting the app.
+
 ## Updating this repo
 
 `./sync.sh` copies the layout and these mods from your Herdr home into the repo.
