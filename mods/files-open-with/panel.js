@@ -17,6 +17,7 @@ function location() {
 }
 const key = () => JSON.stringify(location());
 const PER_FOLDER = 500, TOTAL = 5000;
+const OPEN_PROJECT = "Open Project in VS Code";
 
 // Material icons: icons.js is a copy of file-icons' table; the SVGs stay in that mod.
 const ICON_DIR = "mods/file-icons/icons";
@@ -89,7 +90,8 @@ export default class Panel {
     if (next !== this.context?.key) {
       if (this.context) this.saved.set(this.context.key, { folders: this.folders, file: this.file });
       const saved = this.saved.get(next);
-      this.context = { key: next, cwd, on }; this.root = cwd; this.on = on; this.entries = new Map(); this.folders = new Set(saved?.folders);
+      this.context = { key: next, cwd, on }; this.root = cwd; this.on = on; this.projectRoot = null;
+      this.entries = new Map(); this.folders = new Set(saved?.folders);
       this.pending = new Set(); this.marks = {}; this.ignored = new Set(); this.show(null); this.watched = null; this.error = null; this.limited = false;
       this.loading = false;
       if (saved?.file) this.show(saved.file, cx);
@@ -105,13 +107,14 @@ export default class Panel {
           await this.loadFolder(path, context);
         }
         const top = await exec("git", ["rev-parse", "--show-toplevel"], { cwd, on }).catch(() => null);
+        const projectRoot = top?.code === 0 ? top.stdout.replace(/\r?\n$/, "") : "";
         const marks = {}, ignored = new Set();
-        if (top?.code === 0) {
+        if (projectRoot) {
           // Writes nothing under .git (index lock, fsmonitor cookie): the folder watch would refresh again.
           const status = await exec("git", ["--no-optional-locks", "-c", "core.fsmonitor=false", "status", "--porcelain=v1", "-z", "--no-renames", "--untracked-files=normal", "--ignored"], { cwd, on }).catch(() => null);
           let count = 0;
           if (status?.code === 0) for (const entry of status.stdout.split("\0").filter(Boolean)) {
-            const xy = entry.slice(0, 2), file = `${top.stdout.trim()}/${entry.slice(3)}`;
+            const xy = entry.slice(0, 2), file = `${projectRoot}/${entry.slice(3)}`;
             // "!!": ignored; a wholly ignored folder comes as one "dir/" entry.
             if (xy === "!!") { ignored.add(file.replace(/\/$/, "")); continue; }
             if (count++ >= TOTAL) continue;
@@ -119,6 +122,7 @@ export default class Panel {
           }
         }
         if (!this.current(context)) return;
+        this.projectRoot = projectRoot || cwd;
         this.marks = marks; this.ignored = ignored; this.error = null; this.watch(cwd, cx);
       } catch (e) { if (this.current(context)) this.error = String(e); }
       finally { if (this.context === context) this.loading = false; cx.notify(); }
@@ -211,6 +215,7 @@ export default class Panel {
   render(cx) {
     if (key() !== this.context?.key) this.refresh(cx);
     const t = theme(), dark = Boolean(settings().dark);
+    const folder = this.projectRoot, on = this.on;
     return v_flex().id("files").size_full().min_h(0).rounded(10).overflow_hidden().bg(t.background).border_1().border_color(t.border).text_color(t.foreground).text_size(13)
       .child(h_flex().h(42).flex_none().px(14).gap(8).items_center().border_b(1).border_color(t.border)
         .when(Boolean(this.file), el => el.child(div().id("files-back").w(20).cursor_pointer().text_color(t.muted).on_click((_e, cx) => { this.show(null); cx.notify(); }).child("←")))
@@ -218,6 +223,10 @@ export default class Panel {
         .child(div().id("files-current").flex_1().min_w(0).truncate().text_right().text_size(12).text_color(t.dim)
           .on_mouse_down("right", (_e, cx) => { cx.stop_propagation(); if (this.root) this.menu(this.file ? `${this.root}/${this.file}` : this.root, !this.file, cx); })
           .child(this.file ?? this.root?.split(/[\\/]/).pop() ?? ""))
+        .when(Boolean(folder), el => el.child(div().id("files-open-project").size(26).flex_none().flex().items_center().justify_center().rounded(6)
+          .cursor_pointer().hover(s => s.bg(t.hover)).role("button").accessibility_label(OPEN_PROJECT).tooltip(OPEN_PROJECT)
+          .on_click(() => openOverlay({ mod: "open-vscode", kind: "dialog", width: 460, height: 112, props: { folder, on } }))
+          .child(svg("mods/open-vscode/vscode.svg").size(14))))
         .when(Boolean(this.file && this.code), el => el.child(wrapButton(this.code, t))))
       .when(!this.file, el => el.child(v_flex().id("files-tree").flex_1().min_h(0).overflow_y_scrollbar().p(6).children(this.rows("", 0, [], t, dark))
         .when(Boolean(this.error) || !this.entries.get("")?.length, el => el.child(div().p(8).text_size(12).text_color(t.dim).child(this.error || (this.loading ? "Loading files…" : this.root ? "No files" : "No folder"))))

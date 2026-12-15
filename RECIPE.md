@@ -158,8 +158,9 @@ Project settings, Excalidraw (cmd-shift-e), Open in VS Code (cmd-g) and context 
   machine), **When to run** (Ask every time / Run by default / Skip by default) and **Wait for setup
   to complete before starting agent**; and Remove project.
 - **Files**: clicking a file opens it in its own tab (Markdown rendered with a Source toggle), reusing
-  the tab already showing it; right-click opens it in your apps. Git-ignored files and folders (and
-  everything under an ignored folder) are greyed out; symlinks show a link icon after their name.
+  the tab already showing it; right-click opens it in your apps. The header's **Open Project in VS Code**
+  button opens the current Git worktree root, or the displayed folder outside Git. Git-ignored files and
+  folders (and everything under an ignored folder) are greyed out; symlinks show a link icon after their name.
   Code is colored by the **Code colors** setting (Mod settings): Editor (default; a soft palette for
   light and dark), Terminal (the theme's ANSI colors) or Off. `.env`, `.env.*`, `*.env` and `.envrc`
   highlight as shell.

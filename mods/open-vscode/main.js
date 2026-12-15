@@ -1,7 +1,5 @@
-// Opens the focused terminal's folder in this computer's VS Code. A folder on
-// another machine opens through the Remote - SSH extension, so the window is
-// here and the files stay there. Nothing is needed on the other machine.
-//
+// Opens a folder in this computer's VS Code, using the focused terminal's folder
+// unless an overlay supplies { folder, on }. Remote folders use Remote - SSH.
 // Run it with `mod.open {name: "open-vscode"}`: from a key, or a button of yours.
 import { View, div } from "gpui-kit";
 import { v_flex } from "gpui-base";
@@ -40,10 +38,16 @@ export default class OpenVscode extends View {
   init(_props, cx) {
     this.handle = cx.focus_handle();
     this.handle.focus();
-    const f = focused();
-    const space = spaces().find((s) => s.id === f?.space) ?? spaces().find((s) => s.active);
-    this.folder = f?.cwd || space?.folder || "";
-    this.machine = space?.machine ?? null;
+    const target = props();
+    if (target?.folder) {
+      this.folder = target.folder;
+      this.machine = target.on ?? null;
+    } else {
+      const f = focused();
+      const space = spaces().find((s) => s.id === f?.space) ?? spaces().find((s) => s.active);
+      this.folder = f?.cwd || space?.folder || "";
+      this.machine = space?.machine ?? null;
+    }
     this.error = this.folder ? null : "This space has no folder yet.";
     if (this.error) return;
     cx.spawn(async (cx) => {
