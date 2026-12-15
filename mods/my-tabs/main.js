@@ -135,7 +135,10 @@ export default class Tabs extends View {
     const panel = find(root, "panel"), body = find(root, "panel-body");
     // Only panels the side panel has: Issues and Automations are popups now (sidebar-nav).
     const enabled = (shared("workspace.panels") ?? ["files", "changes"]).filter(id => body?.children?.some(c => c.id === id));
-    this.syncPanel(space, panel, body, enabled);
+    const tools = (body?.children ?? [])
+      .filter(c => !c.hidden && ["git-graph", "gitview", "annotator"].includes(c.content?.mod))
+      .map(c => c.id);
+    this.syncPanel(space, panel, body, [...enabled, ...tools]);
     const panelButton = (id, label, icon) => {
       const on = panel && !panel.hidden && body?.active === id;
       return h_flex().id(`panel-${id}`).h(26).px(8).gap(5).flex_none().items_center().rounded(6)

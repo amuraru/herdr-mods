@@ -37,6 +37,29 @@ Needs `git` and a logged-in `gh`. Usage limits read the `claude` and `codex` CLI
 the `herdr-automations` CLI; desktop notifications use `terminal-notifier` when installed. Built and
 tested on macOS with Herdr 0.1.13.
 
+## Tools menu
+
+Choose Tools in the left sidebar to open installed review tools.
+Git Graph shows commit history in the side panel.
+Gitview opens its own tab with a diff pane and file list.
+Annotator opens its review panel, which also offers a full review tab.
+Redline opens its pull request and branch review dialog.
+Files and Better Changes stay available in the tab bar.
+Orca remembers the selected side panel for each space.
+
+These tools are optional and are not bundled in this repository.
+The menu disables a tool when its mod or a required helper mod is missing.
+Gitview needs `gitview`, `gitview-tab`, `gitview-diff`, `gitview-agents`, `gitview-ask`,
+`gitview-keys`, `gitview-mark`, `gitview-sidebar`, and `gitview-tracing`, plus its installed engine.
+Annotator needs its installed `herdr-annotator` helper.
+The menu uses the tools' existing controls for notes, agent handoff, keys, and diagnostics.
+It does not replace Orca's tab bar with the alternative `annotator-tabs` mod.
+
+Press `cmd-shift-g` to toggle the separate Gitview panel without replacing Better Changes.
+Existing shortcuts stay unchanged, including `cmd-g` for VS Code.
+Installing a tool does not send notes to an agent or run a review.
+Use that tool's controls when you want those actions.
+
 ## File wrapping and editing
 
 Use **Wrap: On / Off** in a file tab or Markdown source view. The choice also applies to the Changes editor and persists across app restarts.

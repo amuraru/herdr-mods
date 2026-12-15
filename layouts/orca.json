@@ -25,7 +25,7 @@
               "id": "sidebar-nav",
               "type": "block",
               "size": {
-                "px": 101
+                "px": 132
               },
               "content": {
                 "mod": "sidebar-nav"
@@ -190,6 +190,30 @@
                           "type": "block",
                           "content": {
                             "mod": "better-changes"
+                          }
+                        },
+                        {
+                          "id": "git-graph",
+                          "type": "block",
+                          "hidden": true,
+                          "content": {
+                            "mod": "git-graph"
+                          }
+                        },
+                        {
+                          "id": "gitview",
+                          "type": "block",
+                          "hidden": true,
+                          "content": {
+                            "mod": "gitview"
+                          }
+                        },
+                        {
+                          "id": "annotator",
+                          "type": "block",
+                          "hidden": true,
+                          "content": {
+                            "mod": "annotator"
                           }
                         }
                       ],

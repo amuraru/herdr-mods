@@ -16,8 +16,9 @@ at 12,16 over the sidebar. The root background is `canvas`; terminals have 14×1
 
 - **Sidebar** (268px, 44–480, foldable with `cmd-b`):
   - `brand` (46px): Herdr's `workspace-chrome` brand row.
-  - `sidebar-nav` (101px): Orca-style links, **Automations**, **Issues** and **Mod settings**, each
-    opening its mod as a popup (`automations`, `issues`, munza's `better-config`).
+  - `sidebar-nav` (132px): Orca-style links, **Automations**, **Issues**, **Tools** and **Mod settings**.
+    Tools opens one menu for optional Git Graph, Gitview, Annotator and Redline installations.
+    The other links open their mods as popups (`automations`, `issues`, munza's `better-config`).
   - **Spaces** (`better-sidebar`): one section per machine (a 30px bar: chevron, monitor or
     server icon, bold name, a green dot while connected, **+**; a 1px rule above every machine but
     the first), and inside it your **folders** (tinted blocks: chevron, colored folder icon, name,
@@ -39,6 +40,14 @@ at 12,16 over the sidebar. The root background is `canvas`; terminals have 14×1
   and split/zoom/close on the right.
 - **Right panel** (368px, 280–900, hidden until toggled): a stack of **Files** (`files-open-with`)
   and **Changes** (a modified copy of munza's `better-changes`).
+  Hidden optional slots hold `git-graph`, `gitview`, and `annotator`.
+  Tools opens Graph and Annotator here. Gitview uses its existing tab launcher, and its sidebar
+  helper can select the separate Gitview slot. Redline uses its existing dialog.
+  `cmd-shift-g` reveals Gitview's optional slot before calling its sidebar helper.
+  The menu checks installed manifests and disables tools with missing helper mods.
+  These optional mods and their native helpers must be installed separately.
+  The alternative `annotator-tabs` tab bar is not mounted, so Orca's tab controls stay unchanged.
+  Opened tool panels are remembered per space without adding more tab-bar buttons.
 - **Status bar** (28px): Claude Code / Codex usage windows (`usage-limits`, left), commands and the
   machine (`my-status`), a **resource meter** (`resources`, 150px: activity icon, `CPU 12% · 3.8 GB`)
   and a **live ports** count button (`live-ports`, 64px).

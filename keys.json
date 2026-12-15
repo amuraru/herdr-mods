@@ -11,6 +11,7 @@
   "layout:orca": {
     "cmd-shift-a": "layout.toggle:agents",
     "cmd-shift-b": "better-sidebar.toggle-panel",
+    "cmd-shift-g": "sidebar-nav.gitview-panel",
     "cmd-alt-]": "better-sidebar.next-space",
     "cmd-alt-[": "better-sidebar.prev-space",
     "cmd-]": "better-sidebar.next-agent",
