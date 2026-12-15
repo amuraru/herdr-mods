@@ -17,7 +17,7 @@ actions mods are also published on their own in
 
 Ask your Herdr agent:
 
-> Read ~/.config/herdr-app/AGENTS.md, then add this layout: https://github.com/VladTemp27/herdr-orca
+> Read ~/.config/herdr-app/AGENTS.md, then add this layout: https://github.com/amuraru/herdr-orca/tree/main
 
 Then add Better Config by [munza](https://github.com/munza/herdr-mods), which this repo does not include:
 >
